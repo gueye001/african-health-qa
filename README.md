@@ -33,7 +33,7 @@ Score = 0.37 × ROUGE-1 F1  +  0.37 × ROUGE-L F1  +  0.26 × Jugement LLM
 
 ## Architecture
 
-Pour chaque question, le [module RAG](scripts/rag.py) interroge l’index
+Pour chaque question, le module RAG interroge l’index
 FAISS du couple langue-pays, puis un CrossEncoder reclasse les questions
 similaires. Le module intègre jusqu’à trois extraits de réponses dans le
 prompt de Llama 3.1 8B, adapté avec LoRA. Le décodage varie selon la langue.
@@ -81,7 +81,6 @@ Réponse dans la langue de la question
 
 | Fichier | Contenu |
 |---|---|
-| [`scripts/rag.py`](scripts/rag.py) | Recherche des questions similaires, reclassement et construction du prompt |
 | [`docs/RAPPORT_TECHNIQUE.md`](docs/RAPPORT_TECHNIQUE.md) | Architecture, choix techniques et pistes d’amélioration |
 | [`results/journal_soumissions.md`](results/journal_soumissions.md) | Méthodes et scores des 18 soumissions |
 | [`requirements.txt`](requirements.txt) | Dépendances Python |
