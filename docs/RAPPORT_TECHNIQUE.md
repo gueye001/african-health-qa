@@ -198,15 +198,7 @@ Comme détaillé en section 3.3, les epochs 9 et 10 ont systématiquement
 dégradé le score du leaderboard sur chaque variante de modèle testée,
 malgré une perte de validation qui continuait de s'améliorer.
 
-## 6. Fusion et quantification
-
-Le modèle de base et l'adaptateur LoRA ont été fusionnés (`merge_and_unload`
-de la bibliothèque PEFT) pour produire un modèle autonome, puis convertis
-au format GGUF et quantisés en Q4_K_M via `llama.cpp` — réduisant la taille
-du modèle d'environ 16 Go (bfloat16) à 4,9 Go, permettant une inférence sur
-CPU sans GPU.
-
-## 7. Pistes d'amélioration identifiées a posteriori
+## 6. Pistes d'amélioration identifiées a posteriori
 
 Une analyse de solutions tierces ayant obtenu un score sensiblement plus
 élevé (~0,70) a révélé une différence structurelle majeure : cinq des huit
