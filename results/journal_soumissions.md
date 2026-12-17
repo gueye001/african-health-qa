@@ -95,7 +95,7 @@ Une solution publique ayant obtenu un score plus élevé (LB ~0,70) a adopté
 une approche fondamentalement différente : elle a identifié que 5 des 8
 sous-ensembles de langues réutilisent une banque fermée de réponses
 canoniques (forte duplication par paraphrase provenant de chatbots
-déployés), ce qui en fait principalement un problème de correspondance par
+en service), ce qui en fait principalement un problème de correspondance par
 paraphrase plutôt qu'un problème de génération. Router ces sous-ensembles
 vers une récupération d'embeddings pure (avec un matcher spécifiquement
 fine-tuné, pas un modèle générique) tout en réservant la génération

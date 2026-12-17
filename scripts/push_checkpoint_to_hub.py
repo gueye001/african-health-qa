@@ -13,7 +13,7 @@ assert os.path.exists(f"{CKPT_PATH}/adapter_model.safetensors"), "❌ Checkpoint
 
 api = HfApi(token=HF_TOKEN)
 
-# Crée le repo (public pour pouvoir l'utiliser facilement dans le Space)
+# Crée le dépôt public de l'adaptateur LoRA
 create_repo(
     REPO_ID,
     token=HF_TOKEN,

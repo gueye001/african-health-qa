@@ -49,6 +49,6 @@ api.upload_file(
 print("✅ Val.csv uploadé")
 
 print(f"\n✅ Dataset disponible → https://huggingface.co/datasets/{DATASET_REPO}")
-print("\nPour charger dans le Space :")
+print("\nChargement des données avec pandas")
 print(f'  train_df = pd.read_csv("hf://datasets/{DATASET_REPO}/Train.csv")')
 print(f'  val_df   = pd.read_csv("hf://datasets/{DATASET_REPO}/Val.csv")')
