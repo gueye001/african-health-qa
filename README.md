@@ -4,11 +4,6 @@
 
 **Assistant de questions-réponses médicales multilingue pour 8 langues africaines**
 
-[![Modèle](https://img.shields.io/badge/🤗%20Modèle-LoRA%20adapter-yellow)](https://huggingface.co/kgueye001/llama31-african-health-qa-lora)
-[![Données](https://img.shields.io/badge/🤗%20Données-Dataset-green)](https://huggingface.co/datasets/kgueye001/african-health-qa-data)
-
-<br>
-
 <img src="docs/zindi_challenge_card.png" alt="Challenge Zindi — Multilingual Health Question Answering in Low-Resource African Languages by ITU, doté de 5000 USD" width="700">
 
 </div>
@@ -75,9 +70,6 @@ Réponse dans la langue de la question
 
 ## Résultats
 
-Progression du score au fil des itérations (détails complets dans
-[`results/journal_soumissions.md`](results/journal_soumissions.md)) :
-
 | Étape | Score LB |
 |---|---|
 | Premier modèle (mT0-XXL + reranking TF-IDF) | 0.497 |
@@ -85,32 +77,14 @@ Progression du score au fil des itérations (détails complets dans
 | + retriever BGE-M3, contextes enrichis | 0.613 |
 | + décodage adaptatif par langue (version finale) | **0.620** |
 
-Documentation technique complète (corrections critiques, pistes
-abandonnées, choix d'architecture) : [`docs/RAPPORT_TECHNIQUE.md`](docs/RAPPORT_TECHNIQUE.md)
-
 ## Structure du dépôt
 
-```
-.
-├── notebooks/                    dossier réservé aux notebooks
-├── scripts/
-│   ├── rag.py                    recherche, reclassement et construction du prompt
-│   ├── merge_lora_model.py       fusion de l’adaptateur LoRA et du modèle de base
-│   ├── convert_to_gguf.py        quantification GGUF Q4_K_M
-│   ├── push_checkpoint_to_hub.py publication de l’adaptateur LoRA
-│   └── push_dataset_to_hub.py    publication des données
-├── results/
-│   └── journal_soumissions.md    historique complet des 18 soumissions
-├── docs/
-│   └── RAPPORT_TECHNIQUE.md      rapport technique détaillé
-└── requirements.txt
-```
-
-## Modèles et données
-
-- Adaptateur LoRA : [kgueye001/llama31-african-health-qa-lora](https://huggingface.co/kgueye001/llama31-african-health-qa-lora)
-- Modèle quantisé GGUF : [kgueye001/llama31-african-health-qa-gguf](https://huggingface.co/kgueye001/llama31-african-health-qa-gguf)
-- Données d'entraînement : [kgueye001/african-health-qa-data](https://huggingface.co/datasets/kgueye001/african-health-qa-data)
+| Fichier | Contenu |
+|---|---|
+| [`scripts/rag.py`](scripts/rag.py) | Recherche des questions similaires, reclassement et construction du prompt |
+| [`docs/RAPPORT_TECHNIQUE.md`](docs/RAPPORT_TECHNIQUE.md) | Architecture, choix techniques et pistes d’amélioration |
+| [`results/journal_soumissions.md`](results/journal_soumissions.md) | Méthodes et scores des 18 soumissions |
+| [`requirements.txt`](requirements.txt) | Dépendances Python |
 
 ## Compétition
 
