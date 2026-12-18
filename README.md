@@ -2,6 +2,8 @@
 
 **Répondre aux questions de santé maternelle, sexuelle et reproductive dans la langue de la personne qui les pose.**
 
+Le projet combine le **fine-tuning supervisé de Llama 3.1 8B avec LoRA** et la **génération augmentée par la recherche (RAG)**.
+
 [Compétition Zindi](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge) · [Architecture](#architecture) · [Résultats](#résultats) · [Rapport technique](docs/RAPPORT_TECHNIQUE.md)
 
 ## Contexte
@@ -43,30 +45,49 @@ y figure pour l’Éthiopie, le Ghana, le Kenya et l’Ouganda.
 
 ## Architecture
 
-La solution repose sur **Llama 3.1 8B Instruct**, adapté au corpus avec **LoRA**.
-Avant de rédiger sa réponse, le modèle reçoit des exemples de questions similaires et leurs
-réponses de référence. Cette méthode s’appelle la génération augmentée par la recherche (**RAG**).
+### 1. Fine-tuning supervisé de Llama avec LoRA
+
+Nous avons d’abord adapté **Llama 3.1 8B Instruct** aux questions de santé dans les cinq langues.
+Pour cet entraînement supervisé (*supervised fine-tuning*, SFT), nous avons utilisé les paires
+question-réponse issues de `Train.csv` et `Val.csv`. Chaque réponse de référence servait de cible
+pour apprendre au modèle à répondre dans la langue de la question.
+
+Avec **LoRA**, les poids du modèle de base restent fixes. L’entraînement ajuste les paramètres
+d’un adaptateur de rang 16 (α = 32) à l’aide de la bibliothèque TRL.
+
+```mermaid
+flowchart LR
+    L["Llama 3.1 8B Instruct"] --> T["Fine-tuning supervisé<br/>LoRA et TRL"]
+    D["Paires question-réponse<br/>Train + Val"] --> T
+    T --> M["Llama 3.1 8B<br/>+ adaptateur LoRA entraîné"]
+```
+
+### 2. Génération augmentée par la recherche (RAG)
+
+Pour chaque nouvelle question, le système recherche des exemples pertinents dans le corpus.
+Il les ajoute à la consigne transmise au **modèle déjà adapté par LoRA**. Le contexte change
+ainsi d’une question à l’autre, sans nouvel entraînement.
+
+BGE-M3 convertit la question en vecteur. FAISS recherche les questions les plus proches
+dans l’index correspondant à la langue et au pays indiqués. Pour une question en anglais
+associée au Kenya, la recherche se limite donc aux exemples kényans en anglais.
+Le CrossEncoder reclasse ces exemples. Dans la meilleure soumission, les cinq questions
+les mieux classées et leurs réponses de référence servent de contexte à Llama.
 
 ```mermaid
 flowchart TD
     Q["Question, langue et pays"] --> R["Recherche de questions similaires<br/>BGE-M3 et FAISS"]
     I["Corpus indexé par langue et par pays"] --> R
-    R --> C["Reclassement des exemples par le CrossEncoder"]
-    C --> G["Question et exemples retenus<br/>Llama 3.1 8B Instruct + LoRA"]
+    R --> C["Reclassement par le CrossEncoder"]
+    C --> P["Question et cinq exemples retenus"]
+    P --> G["Génération avec Llama 3.1 8B<br/>+ adaptateur LoRA entraîné"]
     G -->|Amharique| A["Décodage déterministe"]
     G -->|Quatre autres langues| B["Trois réponses candidates<br/>Sélection par le CrossEncoder"]
     A --> F["Réponse dans la langue de la question"]
     B --> F
 ```
 
-### Comment les exemples sont-ils choisis ?
-
-BGE-M3 convertit la question en vecteur. FAISS recherche les questions les plus proches
-dans l’index correspondant à la langue et au pays indiqués. Pour une question en anglais
-associée au Kenya, la recherche se limite donc aux exemples kényans en anglais. Le CrossEncoder compare
-ensuite les questions trouvées à la question initiale pour les classer par pertinence.
-
-### Pourquoi un traitement particulier pour l’amharique ?
+#### Pourquoi un traitement particulier pour l’amharique ?
 
 Dans les essais en amharique, les réponses générées par échantillonnage contenaient souvent
 des caractères illisibles ou des fragments de la consigne. Pour cette langue, le modèle
