@@ -1,91 +1,128 @@
-<div align="center">
+# African Health QA
 
-# 🌍 African Health QA
+**Répondre aux questions de santé maternelle, sexuelle et reproductive dans la langue de la personne qui les pose.**
 
-**Assistant de questions-réponses médicales multilingue pour 8 langues africaines**
+[Compétition Zindi](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge) · [Architecture](#architecture) · [Résultats](#résultats) · [Rapport technique](docs/RAPPORT_TECHNIQUE.md)
 
-<img src="docs/zindi_challenge_card.png" alt="Challenge Zindi — Multilingual Health Question Answering in Low-Resource African Languages by ITU, doté de 5000 USD" width="700">
+## Contexte
 
-</div>
+Comment obtenir en luganda une réponse à une question sur le suivi de grossesse quand
+les ressources disponibles sont en anglais ? Demander à un proche de traduire l’échange,
+c’est parfois devoir lui confier des informations intimes.
 
----
+En Afrique subsaharienne, cette barrière linguistique complique l’accès à l’information
+sur la santé. Les modèles de langue entraînés surtout sur des textes en anglais peinent
+à comprendre les nuances d’une question et à y répondre avec précision dans les langues
+peu représentées dans leurs données d’entraînement.
 
-## Le projet
+Du 30 avril au 21 juin 2026, l’Union internationale des télécommunications (UIT) a proposé
+sur Zindi le [Multilingual Health Question Answering in Low-Resource African Languages Challenge](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge).
 
-Une question de santé maternelle, sexuelle ou reproductive, posée dans une
-langue africaine peu dotée en ressources numériques (akan, amharique,
-luganda, swahili...), obtient une réponse fiable, dans la même langue,
-générée par un modèle de langage spécialisé.
+## Objectif du défi
 
-Ce projet a été développé dans le cadre du **challenge Zindi/ITU
-"Multilingual Health Question Answering in Low-Resource African
-Languages"** (doté de 5 000 $), où l'objectif était de répondre
-automatiquement à des questions de santé dans 8 combinaisons
-langue × pays, en s'appuyant sur un corpus d'entraînement de ~36 500
-paires question-réponse.
+Le défi consistait à entraîner un modèle multilingue capable de répondre à **2 618 questions**
+en **akan, amharique, anglais, luganda ou swahili**. Pour chaque question, le modèle devait
+rédiger une réponse exacte, complète et adaptée au contexte local, dans la langue d’origine.
+À terme, un tel système pourrait aider les agents de santé à préparer des explications
+destinées aux patients dans leur propre langue.
 
-**Score final sur le leaderboard public : 0.620** — soumission actuellement
-en cours de revue de code par les organisateurs.
+### Données du défi
 
-```
-Score = 0.37 × ROUGE-1 F1  +  0.37 × ROUGE-L F1  +  0.26 × Jugement LLM
-```
+Zindi a fourni **36 501 paires question-réponse** pour l’entraînement et la validation.
+Pour le test, les réponses de référence sont restées masquées.
+
+| Ensemble | Volume | Contenu |
+|---|---:|---|
+| Entraînement | 29 815 | Questions et réponses de référence |
+| Validation | 6 686 | Questions et réponses de référence |
+| Test | 2 618 | Questions, langue et pays, sans les réponses |
+
+La [fiche des données de Zindi](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge/data) annonce neuf combinaisons langue-pays.
+Le [rapport du projet](docs/RAPPORT_TECHNIQUE.md) en détaille huit. L’anglais, par exemple,
+y figure pour l’Éthiopie, le Ghana, le Kenya et l’Ouganda.
 
 ## Architecture
 
-Pour chaque question, le module RAG interroge l’index
-FAISS du couple langue-pays, puis un CrossEncoder reclasse les questions
-similaires. Le module intègre jusqu’à trois extraits de réponses dans le
-prompt de Llama 3.1 8B, adapté avec LoRA. Le décodage varie selon la langue.
+La solution repose sur **Llama 3.1 8B Instruct**, adapté au corpus avec **LoRA**.
+Avant de rédiger sa réponse, le modèle reçoit des exemples de questions similaires et leurs
+réponses de référence. Cette méthode s’appelle la génération augmentée par la recherche (**RAG**).
 
-```
-Question
-   │
-   ▼
-Embedding BGE-M3 (multilingue, 1024 dim)
-   │
-   ▼
-Recherche FAISS (index par couple langue-pays)
-   │
-   ▼
-Reclassement par CrossEncoder → jusqu’à 3 contextes
-   │
-   ▼
-Construction du prompt (langue, contextes et question)
-   │
-   ▼
-Llama-3.1-8B-Instruct + LoRA (fine-tuné sur Train+Val)
-   │
-   ▼
-Réponse dans la langue de la question
+```mermaid
+flowchart TD
+    Q["Question, langue et pays"] --> R["Recherche de questions similaires<br/>BGE-M3 et FAISS"]
+    I["Corpus indexé par langue et par pays"] --> R
+    R --> C["Reclassement des exemples par le CrossEncoder"]
+    C --> G["Question et exemples retenus<br/>Llama 3.1 8B Instruct + LoRA"]
+    G -->|Amharique| A["Décodage déterministe"]
+    G -->|Quatre autres langues| B["Trois réponses candidates<br/>Sélection par le CrossEncoder"]
+    A --> F["Réponse dans la langue de la question"]
+    B --> F
 ```
 
-| Composant | Choix technique |
+### Comment les exemples sont-ils choisis ?
+
+BGE-M3 convertit la question en vecteur. FAISS recherche les questions les plus proches
+dans l’index correspondant à la langue et au pays indiqués. Pour une question en anglais
+associée au Kenya, la recherche se limite donc aux exemples kényans en anglais. Le CrossEncoder compare
+ensuite les questions trouvées à la question initiale pour les classer par pertinence.
+
+### Pourquoi un traitement particulier pour l’amharique ?
+
+Dans les essais en amharique, les réponses générées par échantillonnage contenaient souvent
+des caractères illisibles ou des fragments de la consigne. Pour cette langue, le modèle
+choisit donc à chaque étape le token le plus probable. Pour les quatre autres langues,
+il génère trois réponses candidates et le CrossEncoder en sélectionne une.
+
+<details>
+<summary>Paramètres techniques</summary>
+
+| Composant | Configuration |
 |---|---|
-| Modèle de base | `meta-llama/Llama-3.1-8B-Instruct` |
-| Fine-tuning | LoRA (r=16, α=32), SFT complet via TRL |
-| Retriever | `BAAI/bge-m3` (embeddings denses multilingues) |
-| Reranker | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` |
-| Décodage | Greedy déterministe pour l'amharique ; échantillonnage (n=3) + sélection CrossEncoder pour les autres langues |
+| Modèle | `meta-llama/Llama-3.1-8B-Instruct` |
+| Adaptation supervisée | LoRA de rang 16, α = 32, avec TRL |
+| Représentation des questions | `BAAI/bge-m3`, vecteurs de 1 024 dimensions |
+| Reclassement | `cross-encoder/mmarco-mMiniLMv2-L12-H384-v1` |
+| Échantillonnage hors amharique | Trois réponses par question, température de 0,4 |
+
+</details>
 
 ## Résultats
 
-| Étape | Score LB |
-|---|---|
-| Premier modèle (mT0-XXL + reranking TF-IDF) | 0.497 |
-| Llama-3.1-8B + LoRA + reranking FAISS | 0.606 |
-| + retriever BGE-M3, contextes enrichis | 0.613 |
-| + décodage adaptatif par langue (version finale) | **0.620** |
+Le meilleur score public consigné dans le [journal des soumissions](results/journal_soumissions.md)
+est de **0,620**. Pour chaque question, la soumission n° 18 utilisait les cinq exemples les mieux
+classés et adaptait le décodage à la langue.
+
+| Soumission | Configuration | Score public |
+|---:|---|---:|
+| 1 | mT0-XXL et recherche TF-IDF | 0,497 |
+| 8 | Llama 3.1 8B avec LoRA, MiniLM, FAISS et CrossEncoder | 0,606 |
+| 12 | BGE-M3 avec trois exemples de contexte | 0,612 |
+| 15 | BGE-M3 avec cinq exemples de contexte | 0,613 |
+| 18 | Cinq exemples et décodage adapté à la langue | **0,620** |
+
+Entre les soumissions 12 et 15, le passage de trois à cinq exemples a fait progresser le score
+de **0,001 point**. Les changements apportés ensuite à la génération et à la sélection des
+réponses ont porté le score de **0,613 à 0,620**.
+
+## Comment lire le score ?
+
+Selon le [barème de Zindi](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge), le score public combine trois mesures.
+
+| Mesure | Poids | Ce que la mesure évalue |
+|---|---:|---|
+| ROUGE-1 F1 | 37 % | Les mots communs à la réponse générée et à la référence |
+| ROUGE-L F1 | 37 % | La plus longue suite de mots commune aux deux réponses, dans le même ordre |
+| LLM-as-a-Judge | 26 % | L’exactitude des faits, la couverture des informations attendues et la qualité de la langue |
+
+Zindi a calculé le score public sur environ 30 % du jeu de test. Le
+[classement final](https://zindi.world/competitions/multilingual-health-question-answering-in-low-resource-african-languages-challenge/leaderboard) repose sur les 70 % restants.
+Le score de compétition ne suffit pas à établir la fiabilité clinique du modèle.
 
 ## Structure du dépôt
 
-| Fichier | Contenu |
+| Ressource | Contenu |
 |---|---|
-| [`docs/RAPPORT_TECHNIQUE.md`](docs/RAPPORT_TECHNIQUE.md) | Architecture, choix techniques et pistes d’amélioration |
-| [`results/journal_soumissions.md`](results/journal_soumissions.md) | Méthodes et scores des 18 soumissions |
-| [`requirements.txt`](requirements.txt) | Dépendances Python |
-
-## Compétition
-
-[Multilingual Health Question Answering in Low-Resource African Languages](https://zindi.africa/) — challenge organisé par l'**ITU** (International Telecommunication Union) sur la plateforme Zindi, doté de 5 000 $.
-Langues couvertes : akan (Ghana), amharique (Éthiopie), anglais (Éthiopie, Ghana, Kenya, Ouganda), luganda (Ouganda), swahili (Kenya).
+| [Rapport technique](docs/RAPPORT_TECHNIQUE.md) | Architecture, entraînement et analyse des erreurs |
+| [Journal des soumissions](results/journal_soumissions.md) | Configurations et scores des 18 essais |
+| [Dépendances](requirements.txt) | Bibliothèques Python utilisées pour les expériences |
+| [Capture de la page Zindi](docs/zindi_challenge_card.png) | Archive de la compétition pendant la revue des soumissions |
